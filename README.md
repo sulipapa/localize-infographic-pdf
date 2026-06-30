@@ -60,6 +60,9 @@ git clone https://github.com/sulipapa/localize-infographic-pdf \
 
 Then in Claude Code just ask: *"localize this PDF to Chinese, keep the layout"* and attach the file.
 
+**Using OpenAI Codex or another agent?** The scripts are plain Python and work anywhere — see
+[`AGENTS.md`](AGENTS.md) for the Codex entry point and the Claude→Codex tool mapping.
+
 Python deps: `pymupdf`, `numpy`, `opencv-python`, `Pillow`.
 A CJK font is required for Chinese output (default: macOS `Hiragino Sans GB`; configurable).
 
