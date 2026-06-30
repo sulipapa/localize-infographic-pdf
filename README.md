@@ -47,10 +47,14 @@ optional `overrides.json`. Most simple flyers need none.
 
 ## Install
 
-Clone into your Claude skills directory:
+**One file:** download `localize-infographic-pdf.skill` from the
+[latest release](https://github.com/sulipapa/localize-infographic-pdf/releases/latest) and add it
+through your Claude skills UI.
+
+**From source:** clone into your Claude skills directory:
 
 ```bash
-git clone https://github.com/<you>/localize-infographic-pdf \
+git clone https://github.com/sulipapa/localize-infographic-pdf \
   ~/.claude/skills/localize-infographic-pdf
 ```
 
