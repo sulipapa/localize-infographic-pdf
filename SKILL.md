@@ -31,6 +31,24 @@ background — that alters the artwork and cannot be pixel-faithful. Instead, co
 erase each source glyph run and redraw the translation in place. Background stays byte-faithful.
 See `references/pipeline.md` for the deeper rationale and failure modes.
 
+## Direction & mode — decide this at step 1
+
+- **Direction is arbitrary.** The engine is language-agnostic (EN→ZH, ZH→EN, JP→EN, …). Only the
+  translator/verifier prompts and the default font assume a target — set them to the *actual*
+  target, and override the font in `overrides.json` for non-CJK targets.
+- **Overlay mode (default)** — the artwork-preserving cover-and-overlay described here. Use when the
+  PDF is genuinely a design (real artwork, vector/Type3 text) and the source is **monolingual**.
+- **Clean-rebuild mode** — when the source is **already bilingual / mixed-language** (each item
+  already carries both languages) or is essentially a **text document with little artwork**, strict
+  1:1 overlay *duplicates* content: it can only cover text in place, it cannot delete or reflow
+  lines, so translating a source line that sits next to an existing target-language line yields two
+  near-identical lines. Instead **rebuild**: extract the content, drop the redundant source-language
+  lines and any conversational artifacts (chat intros, "copy this into Word…" notes, working
+  titles), and regenerate a clean target-only PDF (ReportLab or HTML→PDF), re-using the original
+  logo/style (re-render the logo clip on white — a direct image extract flattens soft-mask
+  transparency to black). Confirm the mode with the user when ambiguous. Details in
+  `references/lessons.md`.
+
 ## Workflow (run scripts in order from the skill's `scripts/`)
 
 Pick a work dir (default `loc_work`). All scripts take `SOURCE.pdf [OUTDIR] [PAGE]`.
@@ -59,13 +77,34 @@ Pick a work dir (default `loc_work`). All scripts take `SOURCE.pdf [OUTDIR] [PAG
 
 6. **PDF + crops** — `04_pdf.py SOURCE.pdf OUTDIR OUT.pdf` → the PDF plus `zh_L/zh_R.png` for QA.
 
-7. **Review & iterate** — dispatch a **reviewer agent** to compare `zh_L/zh_R.png` against
-   `half_0/1.png` (prompt in `references/agent-prompts.md`). Fix findings by editing
+7. **Review & iterate (visual)** — dispatch a **reviewer agent** to compare `zh_L/zh_R.png` against
+   `half_0/1.png` (prompt in `references/agent-prompts.md`). This pass is *visual*: 套版保真 /
+   residual source text / background integrity / font-size parity. Fix findings by editing
    `overrides.json` / `translation.json` and re-running 03→04. Repeat until clean. Typical issues
    and their fixes are listed in `references/pipeline.md`.
 
-The 3-role loop (translator → compositor → reviewer) mirrors a human localization team; running
-the reviewer 1–2 times catches the long tail (residual source text, mis-sized blocks).
+8. **Double-verify (independent second reviewer) — REQUIRED before delivery.** The translator and
+   the visual reviewer are the same model family and share blind spots (grammar, terminology drift,
+   redundancy, mistranslation). Run a *second, independent* engine over the **target-language text**
+   as a linguistic cross-check. Default engine: Codex (`codex exec`, read-only):
+   ```bash
+   python3 -c "import fitz,sys;open('OUTDIR/final.txt','w').write('\n'.join(p.get_text() for p in fitz.open('OUT.pdf')))"
+   codex exec --skip-git-repo-check -s read-only -C OUTDIR - < verify_prompt.txt   # prompt below
+   ```
+   Prompt template ("Independent verifier") is in `references/agent-prompts.md`. Fold *real* findings
+   back into `translation.json` / the rebuilt doc, regenerate, then re-run the verifier **once** to
+   confirm (fixed / remaining / no-new-errors + a score). Keep judgement — reject stylistic nits that
+   fight source fidelity; do not apply blindly. Two independent reviews = the 双重校验 gate.
+
+9. **Retro & self-update — do this on every real run.** Each localization exposes gaps the skill
+   didn't cover. Before finishing: append what was missing/awkward to `references/lessons.md`, fold
+   the actionable items into the skill (SKILL.md / scripts / references), then `git commit` +
+   `git push`. The skill must get a little better each time it runs. **Read `references/lessons.md`
+   at the start of a run too** — it flags known edge-cases so they aren't rediscovered.
+
+The 4-role loop (translator → compositor → visual reviewer → independent verifier) mirrors a human
+localization team: the reviewer (1–2×) catches the layout long tail; the independent verifier catches
+language issues a same-family reviewer misses.
 
 ## What the engine handles automatically (no config)
 
@@ -88,5 +127,6 @@ the reviewer 1–2 times catches the long tail (residual source text, mis-sized 
 
 - `references/pipeline.md` — rationale, the removal strategy decision tree, and a catalogue of
   common visual defects with their exact fixes (streaks, residue, broken pills, size collapse).
-- `references/agent-prompts.md` — ready-to-paste translator and reviewer agent prompts.
+- `references/agent-prompts.md` — ready-to-paste translator, visual-reviewer, and independent-verifier prompts.
 - `references/overrides.md` — `overrides.json` schema and how to measure chart/pill coordinates.
+- `references/lessons.md` — running log of edge-cases and shortcomings from real runs (read at start; append at end).

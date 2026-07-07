@@ -48,6 +48,38 @@ Both write/read files so results are deterministic, not lost in chat.
 某大区干净就明确说 ✅ 干净。最后给总体匹配度评分(0–100)与是否可交付。只看图客观判断，不改文件。
 ```
 
+## Independent verifier (double-check, step 8)
+
+Run this over the **target-language text** with a *different* engine than the translator/reviewer
+(default: Codex `codex exec -s read-only`). It is a linguistic cross-check, not a visual one.
+Write it to `OUTDIR/verify_prompt.txt` and pipe it in. First pass — full proofread:
+
+```
+You are a professional {目标语言} proofreader. Proofread ./final.txt (a {文档类型, e.g. 行程/宣传单页}
+localized from {源语言}). Do NOT rewrite or restructure — only find real issues:
+1. Spelling, grammar, punctuation, capitalization.
+2. Consistency: terminology, proper names/places, date & number formats, hyphen/dash usage,
+   parallel structure across parallel items.
+3. Natural, professional {目标语言} — flag awkward/non-idiomatic wording with a better phrasing.
+4. Internal consistency & factual coherence (times, sequence, named parties).
+Note: "•" bullets and double-space gaps after field labels are PDF-extraction artifacts, not errors.
+Output a numbered list: location + current text + problem + suggested fix, errors first. End with a
+0–100 quality score and yes/no ready-to-deliver. Do not modify files.
+```
+
+Second pass — confirm after edits (feed the same file back):
+
+```
+You earlier found N issues in this document; it has been revised. Re-read ./final.txt and report:
+(a) which earlier issues are now fixed, (b) any still remaining, (c) any NEW errors the edits
+introduced. Concise pass/remaining list + updated 0–100 score + yes/no ready-to-deliver.
+```
+
+Applying findings: fix in `translation.json` (overlay mode) or the rebuild source (clean-rebuild
+mode), regenerate, then run the second pass. **Use judgement** — keep source fidelity over stylistic
+preference; a nit the verifier repeats is not automatically a defect (record the decision in
+`references/lessons.md`).
+
 ## Mapping reviewer findings back to fixes
 
 - "残留原文 / 糊字 / 色块" on a **chart or logo image** → add/adjust a `manual_labels` entry.
